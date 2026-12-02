@@ -9,7 +9,8 @@ interface Testimonial {
   company: string;
   image?: string; // path foto di folder public, mis. "/budi.png". Kosong = tampil inisial.
   video?: string; // path video di folder public, mis. "/budi.mp4". Kalau diisi, video dipakai (bukan foto).
-  // Khusus FOTO / logo (opsional):
+  halftone?: boolean; // true = foto jadi titik-titik. Default false = foto biasa. (Video selalu titik-titik.)
+  // Khusus FOTO halftone / logo (opsional):
   scale?: number; // ukuran di dalam kotak, 0.3 - 1 (default IMAGE_SCALE). Logo biasanya 0.65 - 0.75.
   align?: "bottom" | "center"; // "bottom" = rata bawah (foto orang), "center" = tengah (logo). Default "bottom".
   boost?: number; // menebalkan titik untuk gambar bergaris tipis (default 1; logo coba 1.6 - 2).
@@ -26,6 +27,7 @@ interface Testimonial {
 //      Perkecil dulu supaya ringan, lihat catatan di bawah.
 // 2. Tambahkan satu objek baru di array bawah ini.
 //    Isi `image` ATAU `video` (awali dengan "/"). Kalau dua-duanya diisi, video dipakai.
+//    Foto tampil biasa. Tulis `halftone: true` kalau mau efek titik-titik.
 // 3. Tambahkan teks kutipannya di src/i18n.ts pada
 //    testimonials.t4 untuk bahasa id, en, dan zh.
 // 4. Simpan. Panah dan kartu samping tampil otomatis kalau isinya lebih dari satu.
@@ -34,9 +36,9 @@ interface Testimonial {
 //   ffmpeg -i asli.mp4 -an -vf "scale=480:-2" -r 24 -crf 28 budi.mp4
 // =====================================================================
 const TESTIMONIALS: Testimonial[] = [
-  { id: 1, key: "t1", name: "Nolan", company: "Hitachi", image: "" },
-  { id: 2, key: "t2", name: "Reacher", company: "Moonton" },
-  { id: 3, key: "t3", name: "Jhon Wick", company: "Savvy Games Group", image:"/savvy games group.png", },
+  { id: 1, key: "t1", name: "Pdt. Rinson Butarbutar, M.Th.", company: "GBI Taman Mahkota", image: "/pdt.png" },
+  { id: 2, key: "t2", name: "Devintan", company: "TEAMVS", image: "/devin.png" },
+  { id: 3, key: "t3", name: "Howard Putra Deo", company: "Castle Holding", image: "" },
 ];
 
 // Warna: abu-abu ke putih, bergradasi.
@@ -61,7 +63,7 @@ const CANVAS_PX = 704; // kelipatan DOT_COLS supaya tiap sel tepat 8px
 // Ukuran titik terbesar relatif ke sel (0.5 = hanya bersentuhan, >0.5 = bagian gelap menyatu jadi blok pekat)
 const DOT_MAX = 0.56;
 
-// ---- Khusus FOTO / logo ----
+// ---- Khusus FOTO halftone / logo ----
 // Ukuran default gambar di dalam kotak (1 = penuh sampai tepi). Disisakan sedikit ruang supaya tidak terpotong.
 const IMAGE_SCALE = 0.88;
 
@@ -464,18 +466,27 @@ export default function KlienTestimoni() {
                 style={{ background: TILE_BG }}
               >
                 {media ? (
-                  <HalftoneMedia
-                    src={media}
-                    alt={item.name}
-                    near={near}
-                    active={active}
-                    fit={{
-                      scale: item.scale ?? IMAGE_SCALE,
-                      align: item.align ?? "bottom",
-                      boost: item.boost ?? 1,
-                    }}
-                    fallback={initialsNode}
-                  />
+                  item.halftone || item.video ? (
+                    <HalftoneMedia
+                      src={media}
+                      alt={item.name}
+                      near={near}
+                      active={active}
+                      fit={{
+                        scale: item.scale ?? IMAGE_SCALE,
+                        align: item.align ?? "bottom",
+                        boost: item.boost ?? 1,
+                      }}
+                      fallback={initialsNode}
+                    />
+                  ) : (
+                    <img
+                      src={media}
+                      alt={item.name}
+                      draggable={false}
+                      className="w-full h-full object-cover object-top"
+                    />
+                  )
                 ) : (
                   initialsNode
                 )}

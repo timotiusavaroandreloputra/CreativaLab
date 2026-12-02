@@ -21,11 +21,11 @@ export default function Footer() {
     },
     en: {
       privacy: "Privacy Policy",
-      terms: "Terms & Conditions",
+      terms: "",
     },
     zh: {
       privacy: "隐私政策",
-      terms: "条款与条件",
+      terms: "",
     },
   };
 
@@ -90,10 +90,21 @@ export default function Footer() {
           </a>
         </div>
 
-        {/* TEKS COPYRIGHT */}
-        <p className="text-center text-[13px] text-neutral-400">
-          © 2025 - 2026 Creativa Laboratorium. All rights reserved.
-        </p>
+    {/* TEKS COPYRIGHT */}
+<p className="text-center text-[13px] text-neutral-400">
+  © 2025 - 2026 Creativa Laboratorium. All rights reserved. Part of{" "}
+  <a
+    href="https://castleholding.vercel.app/"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="no-underline text-inherit hover:text-inherit"
+  >
+    Castle Holding
+  </a>
+  .
+</p>
+
+
       </div>
     </footer>
   );

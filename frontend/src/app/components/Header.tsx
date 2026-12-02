@@ -15,7 +15,11 @@ import { goHomeWithLoader } from "./PageLoader";
 
 // Komponen yang telah dipisah (Import dari folder UI)
 import LiquidGlass from "./ui/LiquidGlass";
-import { SubMenuTiles, DesktopTiles } from "./ui/MenuTiles";
+import MobileSubMenu from "./ui/MobileSubMenu";
+import DesktopDropdown from "./ui/DesktopDropdown";
+
+// Jeda (ms) sebelum dropdown desktop menutup setelah kursor keluar dari tombol / panel
+const CLOSE_DELAY = 120;
 
 // Easing Apple-style smooth
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -63,13 +67,11 @@ const MENU = {
 // Overlay tidak lagi gradasi solid. Dia memburamkan halaman yang sedang kamu lihat, jadi warnanya
 // ikut posisi: di atas hero gelap -> kaca gelap + teks putih, di atas section terang -> kaca terang + teks cokelat.
 // Tema dipilih sekali saat menu dibuka (lihat pageIsLight).
-const OVERLAY_BLUR = "blur(20px) saturate(1.25)"; // blur latar DI LUAR kartu (di dalam kartu halaman dibiarkan jelas)
-const CARD_BLUR = "blur(1.5px)";                 // blur DI DALAM kartu. Kecil = tulisan di balik kartu masih terbaca (seperti Cleo)
+const OVERLAY_BLUR = "blur(40px) saturate(1.25)"; // makin besar = makin buram
 const MENU_DARK = {
   overlay: "linear-gradient(180deg, rgba(58,52,50,0.34) 0%, rgba(34,31,29,0.5) 100%)",
   ink: "#ffffff",
-  cardTint: "rgba(76,36,32,0.45)",
-  barTint: MENU.cardTint,
+  cardTint: MENU.cardTint,
   chipTint: MENU.chipTint,
   chipHover: MENU.chipHover,
   divider: MENU.divider,
@@ -77,19 +79,19 @@ const MENU_DARK = {
   listTint: "rgba(76,36,32,0.62)",
 };
 const MENU_LIGHT = {
-  // Abu hangat (bukan putih): tint abu-cokelat menggelapkan halaman terang yang diburamkan,
-  // atas sedikit lebih gelap, bawah gelap kecokelatan (tempat tombol bahasa), seperti Cleo.
+  // Halaman di balik menu terang, tapi menu TETAP gelap ala Cleo:
+  // overlay abu-cokelat cukup pekat (menutupi putihnya halaman), bawah sedikit lebih gelap.
+  // Naikkan angka 0.70 kalau masih kurang gelap, turunkan kalau kegelapan.
   overlay:
-    "linear-gradient(180deg, rgba(80,76,72,0.34) 0%, rgba(122,115,109,0.34) 16%, rgba(122,115,109,0.34) 74%, rgba(70,46,42,0.62) 90%, rgba(46,28,25,0.88) 100%)",
-  ink: "#4a2523",
-  // Kartu = kaca abu yang menyamarkan (bukan menutup) tulisan di belakang. Naikkan alpha 0.80 = tulisan makin samar.
-  cardTint: "rgba(196,192,187,0.80)",
-  barTint: "rgba(255,255,255,0.10)",
-  chipTint: "rgba(255,255,255,0.22)",
-  chipHover: "rgba(255,255,255,0.34)",
-  divider: "rgba(58,29,19,0.22)",
-  hairline: "rgba(58,29,19,0.14)",
-  listTint: "rgba(205,202,198,0.88)",
+    "linear-gradient(180deg, rgba(86,82,78,0.70) 0%, rgba(80,76,72,0.70) 60%, rgba(58,50,46,0.80) 100%)",
+  ink: "#ffffff",
+  // Kartu cokelat-mauve seperti Cleo (naikkan 0.50 untuk lebih pekat)
+  cardTint: "rgba(100,66,62,0.50)",
+  chipTint: "rgba(100,66,62,0.50)",
+  chipHover: "rgba(100,66,62,0.62)",
+  divider: "rgba(40,20,18,0.35)",
+  hairline: "rgba(255,255,255,0.16)",
+  listTint: "rgba(96,80,76,0.92)",
 };
 type MenuTheme = typeof MENU_DARK;
 
@@ -162,25 +164,6 @@ const LOGO_RIM_LIGHT =
   "linear-gradient(to right, " +
   "rgba(30,30,30,0.5) 0, rgba(30,30,30,0.34) 5px, rgba(30,30,30,0.16) 12px, rgba(30,30,30,0.05) 20px, rgba(30,30,30,0) 30px, " +
   "rgba(30,30,30,0) calc(100% - 30px), rgba(30,30,30,0.05) calc(100% - 20px), rgba(30,30,30,0.16) calc(100% - 12px), rgba(30,30,30,0.34) calc(100% - 5px), rgba(30,30,30,0.5) 100%)";
-
-// ===== Cincin tombol SILANG (menu terbuka): tipis, SOLID, terang di kiri & kanan, redup di atas & bawah =====
-// (meniru Cleo; menggantikan border putus-putus yang dulu dipakai)
-const CLOSE_RING_WIDTH = 1; // px. Makin kecil = makin tipis (0.75 masih terbaca di layar retina)
-// low = alpha di atas & bawah (0 = hilang total), high = alpha di kiri & kanan,
-// sigma = lebar sebaran terang di samping (derajat). Makin kecil = makin pendek, makin terkumpul di sisi.
-const closeRing = (rgb: string, low: number, high: number, sigma: number) =>
-  "conic-gradient(from 0deg, " +
-  Array.from({ length: 73 }, (_, i) => {
-    const a = i * 5;
-    const m = a <= 180 ? a : 360 - a; // cermin kiri-kanan
-    const d = Math.abs(m - 90);       // 90 = tepat di samping
-    const alpha = low + (high - low) * Math.exp(-(d * d) / (2 * sigma * sigma));
-    return `rgba(${rgb},${alpha.toFixed(3)}) ${a}deg`;
-  }).join(", ") +
-  ")";
-const CLOSE_RING_DARK = closeRing("255,255,255", 0, 0.8, 30);  // menu tema gelap: cincin PUTIH tipis
-const CLOSE_RING_LIGHT = closeRing("58,29,19", 0, 0.55, 30);    // menu tema terang: cincin GELAP tipis (cokelat tua)
-
 // Bayangan luar saja (tanpa kilau putih di atas & bayangan dalam di bawah bawaan LiquidGlass)
 const BURGER_SHADOW_LIGHT = "0 2px 4px rgba(58,29,19,0.08), 0 12px 26px -8px rgba(58,29,19,0.24)";
 const BURGER_SHADOW_DARK = "0 2px 4px rgba(0,0,0,0.12), 0 12px 30px -8px rgba(0,0,0,0.35)";
@@ -199,15 +182,14 @@ const RIM_FADE =
   "rgba(0,0,0,0.1) 76%, " +
   "rgba(0,0,0,0) 86%)";
 
-// Kartu menu dilubangi dari lapisan blur latar (lihat MenuBlurLayer), jadi di dalam kartu halaman asli tampil
-// hampir tajam. Kartu cukup memberi tint abu tipis + blur kecil, sehingga tulisan di belakangnya samar tapi terbaca.
-// kind "bar" (tombol bahasa) tidak dilubangi: dia duduk di atas gradasi gelap bawah.
-const panelStyle = (m: MenuTheme, kind: "card" | "bar" = "card"): React.CSSProperties => ({
-  backgroundColor: kind === "card" ? m.cardTint : m.barTint,
-  backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 55%)",
+// Catatan: TIDAK memakai backdrop-filter. Overlay induknya sudah ber-backdrop-filter (jadi "backdrop root"),
+// sehingga blur di dalam kartu hanya akan memburamkan tint overlay itu sendiri (tint terhitung dua kali
+// -> kartu keruh & lebih gelap dari latar). Tint tipis + kilap atas sudah cukup untuk kesan kaca bening.
+const panelStyle = (m: MenuTheme): React.CSSProperties => ({
+  backgroundColor: m.cardTint,
+  backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 55%)",
   border: `1px solid ${m.hairline}`,
-  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.18), 0 14px 30px -18px rgba(0,0,0,0.22)",
-  ...(kind === "card" ? { backdropFilter: CARD_BLUR, WebkitBackdropFilter: CARD_BLUR } : {}),
+  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.28), 0 14px 30px -18px rgba(0,0,0,0.22)",
 });
 
 const GLASS_CSS = `
@@ -299,77 +281,6 @@ function pageIsLight(header: HTMLElement | null): boolean {
   return light / n >= 0.5;
 }
 
-// ===== Lapisan blur latar menu mobile, DENGAN LUBANG di tempat kartu =====
-// Di Cleo, kartu kaca menampilkan halaman asli yang hampir tajam (tulisannya terbaca samar), sementara latar
-// di luar kartu buram berat. Supaya begitu: lapisan blur ini diberi mask yang dilubangi sesuai posisi tiap
-// elemen ber-atribut data-glass (diukur tiap frame, jadi ikut animasi). Kartu mengisi lubangnya dengan tint sendiri.
-const roundedRectPath = (x: number, y: number, w: number, h: number, r: number) =>
-  `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}` +
-  `H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
-
-function effectiveOpacity(el: HTMLElement | null): number {
-  let o = 1;
-  while (el && el !== document.body) {
-    o *= parseFloat(getComputedStyle(el).opacity || "1");
-    el = el.parentElement;
-  }
-  return o;
-}
-
-function MenuBlurLayer({ tint, blur }: { tint: string; blur: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    let raf = 0;
-    let last = "";
-    const tick = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      let d = `M0 0H${w}V${h}H0Z`;
-      document.querySelectorAll<HTMLElement>("[data-glass]").forEach((node) => {
-        const r = node.getBoundingClientRect();
-        if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > h) return;
-        if (effectiveOpacity(node) < 0.6) return; // kartu belum muncul: jangan dilubangi dulu
-        const rad = Math.min(parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0, r.width / 2, r.height / 2);
-        d += roundedRectPath(+r.left.toFixed(1), +r.top.toFixed(1), +r.width.toFixed(1), +r.height.toFixed(1), +rad.toFixed(1));
-      });
-      if (d !== last) {
-        last = d;
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><path fill-rule="evenodd" d="${d}"/></svg>`;
-        const url = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-        el.style.maskImage = url;
-        el.style.webkitMaskImage = url;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    tick();
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  return (
-    <motion.div
-      ref={ref}
-      aria-hidden="true"
-      className="absolute inset-0 pointer-events-none"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.3, ease: "linear" }}
-      style={{
-        background: tint,
-        backdropFilter: blur,
-        WebkitBackdropFilter: blur,
-        maskRepeat: "no-repeat",
-        WebkitMaskRepeat: "no-repeat",
-        maskSize: "100% 100%",
-        WebkitMaskSize: "100% 100%",
-      }}
-    />
-  );
-}
-
 type UnderKey = "logo" | "nav" | "lang" | "burger";
 type Under = Record<UnderKey, boolean>; // true = di atas latar gelap
 const UNDER_INIT: Under = { logo: false, nav: false, lang: false, burger: false };
@@ -398,6 +309,7 @@ export default function Header() {
   const [hoverId, setHoverId] = useState<string | null>(null);
   const [hl, setHl] = useState<{ left: number; width: number } | null>(null);
   const navRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
 
@@ -420,8 +332,9 @@ export default function Header() {
   const bodyLocked = useRef(false);
 
   lockRef.current = mobileMenuOpen || mobileLangOpen || langOpen || !!openMenuId;
-  // menu (mobile / desktop) terbuka = halaman di belakang dikunci
-  const locked = mobileMenuOpen || !!openMenuId;
+  // Hanya menu MOBILE yang mengunci scroll halaman. Dropdown desktop (muncul saat hover)
+  // tidak mengunci apa pun, seperti di Cleo.
+  const locked = mobileMenuOpen;
 
   useMotionValueEvent(scrollY, "change", (y) => {
     if (bodyLocked.current) return; // dikunci: scrollY palsu (0), abaikan
@@ -490,7 +403,7 @@ export default function Header() {
   const activeMenuList = MULTILINGUAL_MENU_DATA[currentLang] || MULTILINGUAL_MENU_DATA.id;
   const currentLangObj = LANGUAGES.find((l) => l.code === currentLang) || LANGUAGES[0];
   const currentActiveData = activeMenuList.find((m) => m.id === openMenuId);
-  const hlTargetId = hoverId;
+  const hlTargetId = openMenuId ?? hoverId; // pil highlight tetap di tombol yang menu-nya sedang terbuka
   const mobileSubData = activeMenuList.find((m) => m.id === mobileView) || null;
 
   // ---- Deteksi latar di bawah navbar, dijalankan saat scroll / resize / ganti halaman / ganti bahasa
@@ -546,10 +459,10 @@ export default function Header() {
   }, [location.pathname, currentLang, mobileMenuOpen]);
 
   // true = latar terang -> kaca terang + teks cokelat tua. false = latar gelap -> kaca gelap + teks putih.
-  // Saat menu mobile terbuka, logo & tombol mengikuti tema menu (menuLight).
+  // Saat menu mobile terbuka, logo & tombol selalu putih (latar menu gelap).
   // Sebelum "booted" (intro mobile), mulai dari terang lalu menggelap seperti Cleo.
-  const logoLight = !booted || (mobileMenuOpen ? menuLight : !under.logo);
-  const burgerLight = !booted || (mobileMenuOpen ? menuLight : !under.burger);
+  const logoLight = !booted || (mobileMenuOpen ? false : !under.logo);
+const burgerLight = !booted || (mobileMenuOpen ? false : !under.burger);
   const navLight = !under.nav;
   const langLight = !under.lang;
 
@@ -575,10 +488,28 @@ export default function Header() {
     setMobileLangOpen(false);
   };
 
+  // ----- Dropdown desktop: buka saat kursor masuk tombol, tutup sesaat setelah kursor keluar -----
+  const clearLeave = () => {
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    leaveTimer.current = null;
+  };
+  const openDesktop = (id: string) => {
+    clearLeave();
+    setOpenMenuId(id);
+  };
+  // jeda singkat (seperti di Cleo) supaya panel tidak menutup saat kursor pindah dari tombol ke panel
+  const scheduleClose = () => {
+    clearLeave();
+    leaveTimer.current = setTimeout(() => setOpenMenuId(null), CLOSE_DELAY);
+  };
   const closeDesktop = () => {
+    clearLeave();
     setOpenMenuId(null);
     setHoverId(null);
   };
+  const canHover = () => typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches;
+
+  useEffect(() => clearLeave, []);
 
   const openMobile = () => {
     setMenuLight(pageIsLight(headerRef.current));
@@ -684,20 +615,19 @@ export default function Header() {
         {mobileMenuOpen && (
           <motion.div
             key="mobile-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.3, ease: "linear" }}
             onClick={closeMobile}
             className="hdr-reset lg:hidden fixed inset-0 z-40 select-none font-sans"
-            style={{ "--menu-ink": MT.ink } as React.CSSProperties}
+            style={{
+              background: MT.overlay,
+              backdropFilter: OVERLAY_BLUR,
+              WebkitBackdropFilter: OVERLAY_BLUR,
+              "--menu-ink": MT.ink,
+            } as React.CSSProperties}
           >
-            {/* Root sengaja TANPA opacity / backdrop-filter: elemen seperti itu jadi "backdrop root" dan membuat
-                blur kartu tidak bisa melihat halaman. Fade ditangani masing-masing lapisan di bawah. */}
-            <MenuBlurLayer tint={MT.overlay} blur={OVERLAY_BLUR} />
-            <motion.div
-              className="relative h-full"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.3, ease: "linear" }}
-            >
             {/* stopPropagation: klik di dalam menu TIDAK boleh naik ke overlay (kalau naik, menu ikut tertutup).
                 Tap di area kosong container tetap menutup menu lewat pengecekan target. */}
             <div
@@ -749,8 +679,8 @@ export default function Header() {
                         />
                       </div>
 
-                      {/* Card kaca: border tipis + isi transparan */}
-                      <div data-glass="true" className="relative rounded-[32px] overflow-hidden" style={panelStyle(MT)}>
+                      {/* Card kaca: border gelap 1px + isi transparan berblur */}
+                      <div className="relative rounded-[32px] overflow-hidden" style={panelStyle(MT)}>
                         {activeMenuList.map((item, i) => (
                           <React.Fragment key={item.id}>
                             {i > 0 && (
@@ -770,7 +700,7 @@ export default function Header() {
                             >
                               <span>{toLabelCase(item.label)}</span>
                               {/* Menu langsung ke halaman (Blog) = panah ">", menu berisi submenu = "+" */}
-                              {isBlogItem(item) ? <DotArrow size={22} isLight={menuLight} /> : <DotPlus isLight={menuLight} />}
+                              {isBlogItem(item) ? <DotArrow size={22} isLight={false} /> : <DotPlus isLight={false} />}
                             </button>
                           </React.Fragment>
                         ))}
@@ -809,11 +739,11 @@ export default function Header() {
                         }}
                       >
                         <span style={{ display: "flex", transform: "rotate(180deg)" }}>
-                          <DotArrow size={30} isLight={menuLight} />
+                          <DotArrow size={30} isLight={false} />
                         </span>
                         <span>{toLabelCase(mobileSubData.label)}</span>
                       </motion.button>
-                      <SubMenuTiles links={linksOf(mobileSubData)} resolveRoute={resolveRoute} onNavigate={closeMobile} light={menuLight} />
+                      <MobileSubMenu links={linksOf(mobileSubData)} resolveRoute={resolveRoute} onNavigate={closeMobile} light={false} />
                     </motion.div>
                   )}
                 </AnimatePresence>
@@ -855,7 +785,7 @@ export default function Header() {
                   )}
                 </AnimatePresence>
 
-                {/* Tombol bahasa: material yang sama dengan card (tint, border tipis) + garis putih luar */}
+                {/* Tombol bahasa: material yang sama dengan card (tint, border gelap, blur) + garis putih luar */}
                 <div className="relative active:scale-[0.98] transition-transform">
                   <div
                     aria-hidden="true"
@@ -882,7 +812,7 @@ export default function Header() {
                     type="button"
                     onClick={() => setMobileLangOpen((v) => !v)}
                     className="relative w-full h-[54px] sm:h-[59px] rounded-full flex items-center justify-center gap-3 text-[16px] text-[color:var(--menu-ink)] cursor-pointer"
-                    style={panelStyle(MT, "bar")}
+                    style={panelStyle(MT)}
                   >
                     {currentLangObj.flag}
                     <span>{toLabelCase(currentLangObj.activeLabel)}</span>
@@ -890,39 +820,6 @@ export default function Header() {
                   </button>
                 </div>
               </div>
-            </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ===== OVERLAY DESKTOP ===== */}
-      {/* Perbaikan: exit memakai ease-in-out 0.45s (bukan expo-out 0.25s yang terasa instan),
-          dan scale dihapus dari container fixed supaya latar ikut memudar rata. */}
-      <AnimatePresence>
-        {currentActiveData && (
-          <motion.div
-            key="desktop-backdrop"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.35, ease: EASE } }}
-            exit={{ opacity: 0, transition: { duration: 0.45, ease: EXIT_EASE } }}
-            onClick={closeDesktop}
-            aria-hidden="true"
-            className="hidden lg:block fixed inset-0 z-40 bg-black/35 backdrop-blur-xl backdrop-saturate-150"
-          />
-        )}
-      </AnimatePresence>
-      <AnimatePresence>
-        {currentActiveData && (
-          <motion.div
-            key="desktop-menu"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1, transition: { duration: 0.35, ease: EASE } }}
-            exit={{ opacity: 0, transition: { duration: 0.45, ease: EXIT_EASE } }}
-            className="hdr-reset hidden lg:flex fixed inset-0 z-[45] items-center justify-center pt-16 pb-8 pointer-events-none select-none font-sans"
-          >
-            <div className="pointer-events-auto">
-              <DesktopTiles key={currentActiveData.id} links={linksOf(currentActiveData)} resolveRoute={resolveRoute} onNavigate={closeDesktop} />
             </div>
           </motion.div>
         )}
@@ -982,6 +879,7 @@ export default function Header() {
             <motion.div {...intro(0.08)} className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10">
               <motion.div
                 ref={navRef}
+                className="relative"
                 animate={{ y: hidden ? HIDE_Y : 0, opacity: hidden ? 0 : 1 }}
                 transition={syncT}
                 style={{ pointerEvents: hidden ? "none" : "auto" }}
@@ -999,7 +897,10 @@ export default function Header() {
                     padding: `${U}8)`,
                     ...(navLight ? {} : { boxShadow: NAV_DARK.shadow }),
                   }}
-                  onMouseLeave={() => setHoverId(null)}
+                  onMouseLeave={() => {
+                    setHoverId(null);
+                    scheduleClose();
+                  }}
                 >
                   <span
                     aria-hidden="true"
@@ -1028,8 +929,16 @@ export default function Header() {
                       type="button"
                       aria-haspopup="true"
                       aria-expanded={openMenuId === item.id}
-                      onMouseEnter={() => setHoverId(item.id)}
-                      onFocus={() => setHoverId(item.id)}
+                      onMouseEnter={() => {
+                        setHoverId(item.id);
+                        // menu berisi submenu terbuka otomatis saat hover; Blog (langsung ke halaman) menutup panel
+                        if (isBlogItem(item)) scheduleClose();
+                        else openDesktop(item.id);
+                      }}
+                      onFocus={() => {
+                        setHoverId(item.id);
+                        if (!isBlogItem(item)) openDesktop(item.id);
+                      }}
                       onBlur={() => setHoverId(null)}
                       onClick={() => {
                         if (isBlogItem(item)) {
@@ -1037,7 +946,9 @@ export default function Header() {
                           navigate("/blog");
                           return;
                         }
-                        setOpenMenuId((cur) => (cur === item.id ? null : item.id));
+                        // mouse: sudah terbuka lewat hover, klik jangan menutupnya. Sentuh: klik = buka / tutup
+                        if (canHover()) openDesktop(item.id);
+                        else setOpenMenuId((cur) => (cur === item.id ? null : item.id));
                       }}
                       className={`relative z-10 rounded-full flex items-center font-medium whitespace-nowrap cursor-pointer ${INK_FADE} ${navInk}`}
                       style={{ height: `${U}48)`, padding: `0 ${U}42)`, fontSize: `${U}16)` }}
@@ -1048,6 +959,16 @@ export default function Header() {
                     </button>
                   ))}
                 </LiquidGlass>
+
+                {/* Dropdown yang muncul saat hover (3 kartu menu), menempel di bawah navbar */}
+                <DesktopDropdown
+                  openId={currentActiveData?.id ?? null}
+                  links={currentActiveData ? linksOf(currentActiveData) : []}
+                  resolveRoute={resolveRoute}
+                  onNavigate={closeDesktop}
+                  onPointerEnter={clearLeave}
+                  onPointerLeave={scheduleClose}
+                />
               </motion.div>
             </motion.div>
           ) : (
@@ -1121,12 +1042,12 @@ export default function Header() {
                   isLight={burgerLight}
                   tint={mobileMenuOpen ? MT.chipTint : undefined}
                   hoverTint={mobileMenuOpen ? MT.chipHover : undefined}
-                  // Menu terbuka = cincin SOLID tipis ala Cleo (bukan putus-putus). Tertutup = rim samping biasa.
-                  rim={mobileMenuOpen ? (menuLight ? CLOSE_RING_LIGHT : CLOSE_RING_DARK) : burgerLight ? SIDE_RIM_LIGHT : SIDE_RIM}
-                  rimWidth={mobileMenuOpen ? CLOSE_RING_WIDTH : burgerLight ? LIGHT_RIM_WIDTH : 1}
+                  rim={burgerLight ? SIDE_RIM_LIGHT : SIDE_RIM}
+                  rimWidth={burgerLight ? LIGHT_RIM_WIDTH : 1}
                   sheen={false}
                   style={{
                     boxShadow: burgerLight ? BURGER_SHADOW_LIGHT : BURGER_SHADOW_DARK,
+                    ...(mobileMenuOpen ? { border: "1.5px dashed rgba(255,255,255,0.9)" } : {}),
                   }}
                   dense={scrolled}
                   onClick={() => (mobileMenuOpen ? closeMobile() : openMobile())}

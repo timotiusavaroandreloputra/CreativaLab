@@ -368,7 +368,6 @@ export default function HargaWebsite({ type = "company-profile" }: { type?: Site
                   Rp <b>{plan.monthly}</b>/bulan, dibayar per tahun (mulai tahun ke 2)
                 </p>
                 <p className="hw-free">
-                  Gratis 1 email profesional dari <GoogleWorkspace />
                 </p>
                 <Link className="hw-btn" to={`/pilih-paket?jenis=${type}&paket=${encodeURIComponent(plan.name)}`}>
   Pilih Paket Ini

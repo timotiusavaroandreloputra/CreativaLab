@@ -156,7 +156,6 @@ export default function Home() {
               {packages.map((pkg) => (
                 <div key={pkg.key} className="flex flex-col items-center">
                   <PackageCard pkg={pkg} />
-                  <GoogleNote />
                 </div>
               ))}
             </div>
