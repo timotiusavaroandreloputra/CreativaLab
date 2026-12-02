@@ -17,7 +17,7 @@ import PilihPaket from "./components/PilihPaket";
 import PageLoader from "./components/PageLoader";
 import BlogPage from "./components/BlogPage";
 import AdminPage from "./components/AdminPage";
-import PesananPage from "./components/PesananPage";
+import PesananPage from "./components/Pesananpage";
 
 // Judul bawaan dari index.html (versi Indonesia), dipakai untuk Home bahasa Indonesia.
 const DEFAULT_TITLE = typeof document !== "undefined" ? document.title : "CreativaLab";
