@@ -1,6 +1,6 @@
 import React from "react";
-import { dpAmount, rupiah } from "./orderStore";
-import type { Order } from "./orderStore";
+import { dpAmount, rupiah } from "./Orderstore";
+import type { Order } from "./Orderstore";
 
 /* ================================================================== */
 /*  Tombol "Hubungi" di panel admin: membuka WhatsApp ke nomor klien  */
